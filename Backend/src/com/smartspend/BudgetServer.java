@@ -7,6 +7,8 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.math.BigDecimal;
 import java.util.*;
 import java.util.concurrent.Executors;
 
@@ -16,17 +18,21 @@ public final class BudgetServer {
     private final TransactionRepository repo;
     private final FinanceService service;
     private final Path webRoot;
-    private BudgetServer(Database database) {
+    private final boolean demo;
+    private BudgetServer(Database database, boolean demo) {
+        this.demo = demo;
         repo = new TransactionRepository(database);
         service = new FinanceService(repo);
         webRoot = Path.of("../Frontend/dist").toAbsolutePath().normalize();
     }
     public static void main(String[] args) throws Exception {
-        Database db = new Database();
+        boolean demo = Boolean.parseBoolean(System.getenv().getOrDefault("PUBLIC_DEMO", "false"));
+        Database db = new Database(demo);
         db.initialize();
-        var app = new BudgetServer(db);
+        var app = new BudgetServer(db, demo);
+        if (demo) app.seedDemo();
         int port = Integer.parseInt(System.getenv().getOrDefault("PORT","8085"));
-        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1",port),0);
+        HttpServer server = HttpServer.create(new InetSocketAddress(demo ? "0.0.0.0" : "127.0.0.1",port),0);
         server.createContext("/api",app::api);
         server.createContext("/",app::staticFile);
         server.setExecutor(Executors.newFixedThreadPool(8));
@@ -35,6 +41,19 @@ public final class BudgetServer {
         System.out.println("Website: http://localhost:"+port+"/");
         System.out.println("API test: http://localhost:"+port+"/api/test");
         System.out.println("Keep this window open. Press Ctrl+C to stop.");
+    }
+    // Fictional examples only, created afresh in memory at startup.
+    private void seedDemo() throws SQLException {
+        repo.saveProfile(new Profile("Demo User", "", new BigDecimal("22000")));
+        LocalDate month = LocalDate.now().withDayOfMonth(1);
+        for (int i = 2; i >= 0; i--) {
+            String date = month.minusMonths(i).toString();
+            repo.add(new Transaction(null, "income", new BigDecimal("32000"), "Sample monthly salary", "Salary", date, "completed"));
+            repo.add(new Transaction(null, "expense", new BigDecimal("8500"), "Sample monthly rent", "Bills", date, "completed"));
+            repo.add(new Transaction(null, "expense", new BigDecimal("4200"), "Sample groceries", "Food", date, "completed"));
+            repo.add(new Transaction(null, "expense", new BigDecimal("1800"), "Sample travel", "Travel", date, "completed"));
+            repo.add(new Transaction(null, "expense", new BigDecimal("1600"), "Sample shopping", "Shopping", date, "completed"));
+        }
     }
     private static void reply(HttpExchange x,int status,Object value) throws IOException {
         byte[] body=JSON.toJson(value).getBytes(StandardCharsets.UTF_8);
@@ -56,6 +75,10 @@ public final class BudgetServer {
     private void api(HttpExchange x) throws IOException {
         try {
             String p=x.getRequestURI().getPath(), m=x.getRequestMethod();
+            if (demo && !m.equals("GET") && !(p.equals("/api/advisor") && m.equals("POST"))) {
+                reply(x, 403, Map.of("message", "Public demo is read-only. Run the project locally to edit data."));
+                return;
+            }
             switch(p) {
               case "/api/test" -> { if(m.equals("GET")) reply(x,200,Map.of("message","API is working!")); else method(x); }
               case "/api/all", "/api/transactions" -> {

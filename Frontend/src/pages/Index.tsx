@@ -1,3 +1,4 @@
+import { publicDemo } from "@/lib/demo";
 // Dashboard / Landing page
 import { useState } from "react";
 import { PageLayout } from "@/components/PageLayout";
@@ -40,7 +41,7 @@ const Dashboard = () => {
             Track expenses, grow savings, and get spending insights from your budget advisor — all in one beautifully designed dashboard.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Button onClick={() => openDialog("expense")} size="lg" className="bg-gradient-emerald text-white border-0 shadow-lg hover:opacity-90 hover-lift">
+            <Button disabled={publicDemo} onClick={() => openDialog("expense")} size="lg" className="bg-gradient-emerald text-white border-0 shadow-lg hover:opacity-90 hover-lift">
               <Plus className="mr-2 h-5 w-5" /> Add Transaction
             </Button>
             <Link to="/insights">
@@ -118,14 +119,14 @@ const Dashboard = () => {
 
         <div className="space-y-3">
           <h3 className="font-display font-semibold text-lg">Quick Actions</h3>
-          <button onClick={() => openDialog("income")} className="w-full glass-card hover-lift p-5 text-left flex items-center gap-3 group">
+          <button disabled={publicDemo} onClick={() => openDialog("income")} className="w-full glass-card hover-lift p-5 text-left flex items-center gap-3 group">
             <div className="h-11 w-11 rounded-xl bg-gradient-emerald flex items-center justify-center text-white"><TrendingUp className="h-5 w-5" /></div>
             <div>
               <div className="font-semibold">Add Income</div>
               <div className="text-xs text-muted-foreground">Record salary or earnings</div>
             </div>
           </button>
-          <button onClick={() => openDialog("expense")} className="w-full glass-card hover-lift p-5 text-left flex items-center gap-3 group">
+          <button disabled={publicDemo} onClick={() => openDialog("expense")} className="w-full glass-card hover-lift p-5 text-left flex items-center gap-3 group">
             <div className="h-11 w-11 rounded-xl bg-gradient-rose flex items-center justify-center text-white"><TrendingDown className="h-5 w-5" /></div>
             <div>
               <div className="font-semibold">Add Expense</div>

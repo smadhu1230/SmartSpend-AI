@@ -8,7 +8,14 @@ import java.util.Properties;
 // JDBC connects Java directly to a relational database. No Spring Boot.
 public final class Database {
     private final String url, username, password;
-    public Database() throws IOException {
+    public Database(boolean demo) throws IOException {
+        if (demo) {
+            // Public demos NEVER use local configuration or real financial records.
+            url = "jdbc:h2:mem:smartspend_demo;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
+            username = "sa";
+            password = "";
+            return;
+        }
         Properties props = new Properties();
         Path config = Path.of("database.properties");
         if (Files.exists(config)) {

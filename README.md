@@ -86,8 +86,9 @@ The original mock data is removed; there is no fake financial-data fallback.
 - Rule-based Java spending analysis and question/answer advisor. Historical forecast
   is the mean monthly spending for recorded prior months containing completed expenses.
   No external AI model, chatbot API key, or fabricated recommendation is used.
-- Single user, local use only. No authentication, public deployment or banking connections.
-  Do not expose this application publicly or use it to store sensitive financial data online.
+- Single-user editing mode is local only. No authentication or banking connections.
+  See DEPLOY.md for a separate read-only cloud demo with fictional data.
+  Never expose local personal financial data online.
 
 ## API overview
 GET /api/test                      health check
@@ -125,3 +126,6 @@ SmartSpend AI branding, but do not claim a machine learning feature or MySQL use
 - npm ENOENT: open Frontend, where package.json is located (not SmartSpend-AI).
 - MySQL connection failed: check MySQL service, database name, username/password in database.properties.
 - Do not replace Java files with Spring Boot code; neither Maven nor H2 console is needed.
+
+## Public portfolio demonstration
+See [DEPLOY.md](DEPLOY.md) for the Docker-based Render deployment. It uses a separate read-only sample database; the private local MySQL application remains fully editable.

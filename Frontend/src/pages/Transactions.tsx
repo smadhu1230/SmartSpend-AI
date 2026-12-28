@@ -1,3 +1,4 @@
+import { publicDemo } from "@/lib/demo";
 // Transactions page — searchable, filterable table
 import { useMemo, useState } from "react";
 import { PageLayout } from "@/components/PageLayout";
@@ -48,7 +49,7 @@ const Transactions = () => {
           <h1 className="font-display text-3xl md:text-4xl font-bold tracking-tight">Transactions</h1>
           <p className="text-muted-foreground mt-1">Every penny, perfectly organized.</p>
         </div>
-        <Button onClick={() => {setEditing(null);setOpen(true)}} className="bg-gradient-emerald text-white border-0 hover-lift">
+        <Button disabled={publicDemo} onClick={() => {setEditing(null);setOpen(true)}} className="bg-gradient-emerald text-white border-0 hover-lift">
           <Plus className="mr-2 h-4 w-4" /> Add Transaction
         </Button>
       </div>
@@ -119,8 +120,8 @@ const Transactions = () => {
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex items-center justify-end gap-1">
-                      <button aria-label="Edit transaction" onClick={() => {setEditing(t);setOpen(true)}} className="p-2 rounded-lg hover:bg-secondary transition-colors"><Edit2 className="h-3.5 w-3.5" /></button>
-                      <button aria-label="Delete transaction" disabled={deleting!==null} onClick={() => void deleteRow(t)} className="p-2 rounded-lg hover:bg-rose/10 hover:text-rose transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
+                      <button aria-label="Edit transaction" disabled={publicDemo} onClick={() => {setEditing(t);setOpen(true)}} className="p-2 rounded-lg hover:bg-secondary transition-colors"><Edit2 className="h-3.5 w-3.5" /></button>
+                      <button aria-label="Delete transaction" disabled={publicDemo || deleting!==null} onClick={() => void deleteRow(t)} className="p-2 rounded-lg hover:bg-rose/10 hover:text-rose transition-colors"><Trash2 className="h-3.5 w-3.5" /></button>
                     </div>
                   </td>
                 </tr>
