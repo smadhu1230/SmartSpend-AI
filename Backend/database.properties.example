@@ -1,0 +1,6 @@
+# Default: leave database.properties absent to use embedded persistent H2.
+# To use MySQL: copy this file to database.properties, uncomment the lines
+# below and set your own credentials. Never commit database.properties.
+# db.url=jdbc:mysql://localhost:3306/smartspend
+# db.user=smartspend_user
+# db.password=YOUR_LOCAL_MYSQL_PASSWORD

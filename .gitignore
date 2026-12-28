@@ -1,0 +1,6 @@
+Backend/data/
+Backend/database.properties
+Backend/out/
+Frontend/node_modules/
+Frontend/.env.local
+*.log

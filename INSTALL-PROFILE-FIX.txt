@@ -1,0 +1,13 @@
+SmartSpend AI profile avatar update
+
+1. Stop START.cmd (Ctrl+C).
+2. Extract this ZIP to a temporary folder.
+3. Copy the extracted Frontend folder.
+4. Paste it into your existing SmartSpend-AI folder, next to Backend.
+   Merge folders and choose Replace the files in the destination.
+5. Restart START.cmd and open http://localhost:8085/profile.
+6. Press Ctrl+F5 to refresh. Both avatars show your saved name initials.
+
+Do not delete or replace Backend or Backend/data. Your saved profile and
+transactions will remain in the database. The patch includes the prebuilt
+Frontend/dist and source files, so no npm install or build is necessary.
