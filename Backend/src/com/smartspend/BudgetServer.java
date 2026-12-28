@@ -7,58 +7,65 @@ import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.sql.SQLException;
-import java.time.LocalDate;
-import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.Executors;
 
 // The built-in JDK HTTP server receives requests from React and returns JSON.
 public final class BudgetServer {
     private static final Gson JSON = new GsonBuilder().serializeNulls().create();
-    private final TransactionRepository repo;
-    private final FinanceService service;
+    private final Database database;
+    private final AuthService auth;
     private final Path webRoot;
-    private final boolean demo;
-    private BudgetServer(Database database, boolean demo) {
-        this.demo = demo;
-        repo = new TransactionRepository(database);
-        service = new FinanceService(repo);
-        webRoot = Path.of("../Frontend/dist").toAbsolutePath().normalize();
+    private final boolean cloud;
+    private final Map<String,Integer> authAttempts = new HashMap<>();
+    private long authWindow;
+    private int authTotal;
+    private BudgetServer(Database database, boolean cloud) {
+        this.database=database; this.cloud=cloud; auth=new AuthService(database);
+        webRoot=Path.of("../Frontend/dist").toAbsolutePath().normalize();
     }
     public static void main(String[] args) throws Exception {
-        boolean demo = Boolean.parseBoolean(System.getenv().getOrDefault("PUBLIC_DEMO", "false"));
-        Database db = new Database(demo);
+        boolean cloud=Boolean.parseBoolean(System.getenv().getOrDefault("CLOUD_MODE","false"));
+        Database db=new Database(cloud);
         db.initialize();
-        var app = new BudgetServer(db, demo);
-        if (demo) app.seedDemo();
-        int port = Integer.parseInt(System.getenv().getOrDefault("PORT","8085"));
-        HttpServer server = HttpServer.create(new InetSocketAddress(demo ? "0.0.0.0" : "127.0.0.1",port),0);
+        var app=new BudgetServer(db,cloud);
+        int port=Integer.parseInt(System.getenv().getOrDefault("PORT","8085"));
+        HttpServer server=HttpServer.create(new InetSocketAddress(cloud?"0.0.0.0":"127.0.0.1",port),0);
         server.createContext("/api",app::api);
         server.createContext("/",app::staticFile);
         server.setExecutor(Executors.newFixedThreadPool(8));
         server.start();
-        System.out.println("SmartSpend AI | Java + JDBC | "+db.driverName());
+        System.out.println("SmartSpend AI | Java + JDBC | "+db.driverName()+" | Account mode");
         System.out.println("Website: http://localhost:"+port+"/");
-        System.out.println("API test: http://localhost:"+port+"/api/test");
-        System.out.println("Keep this window open. Press Ctrl+C to stop.");
     }
-    // Fictional examples only, created afresh in memory at startup.
-    private void seedDemo() throws SQLException {
-        repo.saveProfile(new Profile("Demo User", "", new BigDecimal("22000")));
-        LocalDate month = LocalDate.now().withDayOfMonth(1);
-        for (int i = 2; i >= 0; i--) {
-            String date = month.minusMonths(i).toString();
-            repo.add(new Transaction(null, "income", new BigDecimal("32000"), "Sample monthly salary", "Salary", date, "completed"));
-            repo.add(new Transaction(null, "expense", new BigDecimal("8500"), "Sample monthly rent", "Bills", date, "completed"));
-            repo.add(new Transaction(null, "expense", new BigDecimal("4200"), "Sample groceries", "Food", date, "completed"));
-            repo.add(new Transaction(null, "expense", new BigDecimal("1800"), "Sample travel", "Travel", date, "completed"));
-            repo.add(new Transaction(null, "expense", new BigDecimal("1600"), "Sample shopping", "Shopping", date, "completed"));
-        }
+    // Simple bounded, per-email/global rate limit for password-based endpoints.
+    private synchronized boolean allowAuth(String email) {
+        long window=Instant.now().getEpochSecond()/60;
+        if(window!=authWindow){authWindow=window;authAttempts.clear();authTotal=0;}
+        if(authTotal>=60)return false;
+        authTotal++;
+        String key=email==null?"":email.trim().toLowerCase(Locale.ROOT);
+        if(key.length()>254)key="";
+        int count=authAttempts.merge(key,1,Integer::sum);
+        return count<=8;
+    }
+    private static String cookie(HttpExchange x) {
+        for(String header:x.getRequestHeaders().getOrDefault("Cookie",List.of()))
+            for(String item:header.split(";")) {
+                String part=item.trim();
+                if(part.startsWith("ss_session="))return part.substring("ss_session=".length());
+            }
+        return null;
+    }
+    private void sessionCookie(HttpExchange x,String token,int seconds) {
+        x.getResponseHeaders().set("Set-Cookie","ss_session="+token+"; Path=/; Max-Age="+seconds+"; HttpOnly; SameSite=Lax"+(cloud?"; Secure":""));
     }
     private static void reply(HttpExchange x,int status,Object value) throws IOException {
         byte[] body=JSON.toJson(value).getBytes(StandardCharsets.UTF_8);
         x.getResponseHeaders().set("Content-Type","application/json; charset=utf-8");
         x.getResponseHeaders().set("Cache-Control","no-store");
+        x.getResponseHeaders().set("X-Content-Type-Options","nosniff");
         x.sendResponseHeaders(status,body.length);
         try(var out=x.getResponseBody()){out.write(body);}
     }
@@ -75,12 +82,33 @@ public final class BudgetServer {
     private void api(HttpExchange x) throws IOException {
         try {
             String p=x.getRequestURI().getPath(), m=x.getRequestMethod();
-            if (demo && !m.equals("GET") && !(p.equals("/api/advisor") && m.equals("POST"))) {
-                reply(x, 403, Map.of("message", "Public demo is read-only. Run the project locally to edit data."));
-                return;
+            // Non-GET API requests require a custom same-origin header; no CORS is enabled.
+            if(!m.equals("GET") && (!"1".equals(x.getRequestHeaders().getFirst("X-SmartSpend-Request")) ||
+                    "cross-site".equals(x.getRequestHeaders().getFirst("Sec-Fetch-Site")))) {
+                reply(x,403,Map.of("message","Request not allowed."));return;
             }
+            if(p.equals("/api/test")) { if(m.equals("GET"))reply(x,200,Map.of("message","API is working!"));else method(x);return; }
+            if(p.equals("/api/auth/register") || p.equals("/api/auth/login")) {
+                if(!m.equals("POST")){method(x);return;}
+                AuthService.Credentials c=body(x,AuthService.Credentials.class);
+                if(!allowAuth(c==null?null:c.email())){reply(x,429,Map.of("message","Too many attempts. Try again in a minute."));return;}
+                boolean registering=p.endsWith("/register");
+                String id=registering?auth.register(c):auth.login(c);
+                if(id==null){reply(x,401,Map.of("message","Incorrect email or password."));return;}
+                auth.logout(cookie(x));  // rotate any previous session
+                sessionCookie(x,auth.newSession(id),AuthService.SESSION_SECONDS);
+                reply(x,registering?201:200,new TransactionRepository(database,id).profile());return;
+            }
+            if(p.equals("/api/auth/logout")) {
+                if(!m.equals("POST")){method(x);return;}
+                auth.logout(cookie(x));sessionCookie(x,"",0);reply(x,200,Map.of("message","Signed out."));return;
+            }
+            String userId=auth.sessionUser(cookie(x));
+            if(userId==null){reply(x,401,Map.of("message","Please sign in."));return;}
+            var repo=new TransactionRepository(database,userId);
+            var service=new FinanceService(repo);
+            if(p.equals("/api/auth/me")) { if(m.equals("GET"))reply(x,200,repo.profile());else method(x);return; }
             switch(p) {
-              case "/api/test" -> { if(m.equals("GET")) reply(x,200,Map.of("message","API is working!")); else method(x); }
               case "/api/all", "/api/transactions" -> {
                 if(m.equals("GET")) reply(x,200,repo.findAll());
                 else if(m.equals("POST") && p.equals("/api/transactions")) reply(x,201,repo.add(FinanceService.validate(body(x,Transaction.class))));
@@ -112,7 +140,7 @@ public final class BudgetServer {
         } catch (IllegalArgumentException | JsonParseException e) {
             reply(x,400,Map.of("message",e instanceof JsonParseException ? "Invalid JSON request." : Objects.toString(e.getMessage(),"Invalid input.")));
         } catch (SQLException e) {
-            System.err.println("Database error: "+e.getMessage());
+            System.err.println("Database operation failed (SQL state "+e.getSQLState()+").");
             reply(x,500,Map.of("message","Database operation failed. Check the backend terminal."));
         } finally { x.close(); }
     }
@@ -132,6 +160,9 @@ public final class BudgetServer {
                 f.endsWith(".css")?"text/css; charset=utf-8":f.endsWith(".svg")?"image/svg+xml":f.endsWith(".png")?"image/png":
                 f.endsWith(".ico")?"image/x-icon":f.endsWith(".woff2")?"font/woff2":f.endsWith(".json")?"application/json":"application/octet-stream";
             x.getResponseHeaders().set("Content-Type",mime);
+            x.getResponseHeaders().set("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+            x.getResponseHeaders().set("Referrer-Policy","no-referrer");
+            if(f.endsWith(".html"))x.getResponseHeaders().set("Cache-Control","no-store");
             x.getResponseHeaders().set("X-Content-Type-Options","nosniff");
             if (x.getRequestMethod().equals("HEAD")) { x.sendResponseHeaders(200,-1); return; }
             x.sendResponseHeaders(200,Files.size(file));

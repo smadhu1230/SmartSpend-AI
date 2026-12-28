@@ -1,10 +1,12 @@
 // Top navigation with glassmorphism
 import { Link, useLocation } from "react-router-dom";
-import { Sparkles, LayoutDashboard, ArrowLeftRight, Brain, BarChart3, User } from "lucide-react";
+import { Sparkles, LayoutDashboard, ArrowLeftRight, Brain, BarChart3, User, LogOut } from "lucide-react";
 import { useFinance } from "@/hooks/useFinance";
 import { cn, profileInitials } from "@/lib/utils";
 import { useQuery } from "@tanstack/react-query";
-import { getProfile } from "@/lib/api";
+import { getProfile, logout } from "@/lib/api";
+import { toast } from "sonner";
+import { announceSessionChange } from "@/components/AccountGate";
 
 const links = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -64,6 +66,9 @@ export function Navbar() {
             <Link to="/profile" aria-label="Open profile" title={profile?.name || "Your profile"} className="h-9 w-9 rounded-full bg-gradient-violet flex items-center justify-center text-white text-sm font-semibold shadow-lg">
               {profileInitials(profile?.name)}
             </Link>
+            <button type="button" aria-label="Sign out" title="Sign out" className="p-2 rounded-lg text-muted-foreground hover:bg-white/60 hover:text-foreground" onClick={async () => { try { await logout(); announceSessionChange(); } catch (e) { toast.error(e instanceof Error ? e.message : "Unable to sign out"); } }}>
+              <LogOut className="h-4 w-4" />
+            </button>
           </div>
         </div>
 

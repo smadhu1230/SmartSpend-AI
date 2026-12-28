@@ -14,9 +14,9 @@ export function Footer() {
           </div>
           <p className="text-sm text-muted-foreground">Track income, expenses and budget limits.</p>
         </div>
-        <div><h4 className="font-display font-semibold mb-3 text-sm">Project</h4><p className="text-sm text-muted-foreground">Local, single-user budget tracker. Built with React, Java and JDBC.</p></div>
-        <div><h4 className="font-display font-semibold mb-3 text-sm">Privacy</h4><p className="text-sm text-muted-foreground">Your transactions stay in your configured local database.</p></div>
-        <div><a href="https://github.com/smadhu1230/spendcraft-ai" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-emerald"><Github className="h-4 w-4" /> Original GitHub project</a></div>
+        <div><h4 className="font-display font-semibold mb-3 text-sm">Project</h4><p className="text-sm text-muted-foreground">Personal budget tracker built with React, Core Java and JDBC.</p></div>
+        <div><h4 className="font-display font-semibold mb-3 text-sm">Privacy</h4><p className="text-sm text-muted-foreground">Transactions are linked to your signed-in account.</p></div>
+        <div><a href="https://github.com/smadhu1230/SmartSpend-AI" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-emerald"><Github className="h-4 w-4" /> GitHub project</a></div>
       </div>
       <div className="border-t border-border/60 py-4 text-center text-xs text-muted-foreground">
         © 2026 SmartSpend AI · Personal finance project

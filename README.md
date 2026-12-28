@@ -1,131 +1,87 @@
 # SmartSpend AI — Budget Management System
-A local full-stack personal budget tracker based on the existing Lovable React project
-from https://github.com/smadhu1230/spendcraft-ai (main, commit 8440833).
-The backend is **plain Java 17, JDBC and SQL. No Spring Boot, no Maven.**
 
-## Run on Windows (recommended)
-1. Extract the entire ZIP into a folder. Keep Frontend and Backend side by side.
-2. Open the extracted SmartSpend-AI folder in VS Code.
-3. Check `java -version` in PowerShell. Java 17 or newer must be installed.
-4. Double-click START.cmd (or run ` .\START.cmd ` from SmartSpend-AI).
-5. Wait for "Website: http://localhost:8085/" in the window. Leave it open.
-6. Open **http://127.0.0.1:8085/** in the browser. The prebuilt React website is served by Java.
-7. To stop, press Ctrl+C in the server window.
-
-No npm install, Node, Maven, Spring Boot, or MySQL installation is necessary for the quick start.
-The default database is a persistent H2 SQL file at Backend/data/smartspend.mv.db.
-It is empty on first run. Stopping the server does NOT delete your transactions.
-
-If 8085 is occupied, stop the other project first or use a different port:
-```powershell
-$env:PORT="8090"
-.\START.cmd
-```
-Then open http://127.0.0.1:8090/. The built website uses relative /api requests.
-
-## Try the project
-1. Add income of ₹5,000 (status Completed).
-2. Add expense of ₹1,000 (status Completed).
-3. Dashboard balance should be ₹4,000 in a fresh database.
-4. Open Transactions, edit the expense to ₹1,500; balance should be ₹3,500.
-5. Delete that expense; balance should return to ₹5,000.
-6. Open Profile, set monthly expense limit to ₹2,000, and Save Changes.
-7. Add an expense for this month; view Insights and Reports.
-8. Stop and restart the server; verify that data remains.
-You can also inspect JSON at /api/all, /api/summary and /api/insights.
-Pending transactions appear in history but do not affect completed totals/charts.
-
-## Use MySQL instead of H2 (optional)
-1. Install MySQL Server and start the service. Workbench is optional.
-2. Open MySQL Workbench as your admin user and run Backend/mysql-setup.sql.
-3. Create a dedicated local MySQL user with privileges limited to smartspend.*.
-4. Copy Backend/database.properties.example to Backend/database.properties.
-5. Uncomment and fill db.url, db.user and db.password. Never upload the real file to GitHub.
-   The URL is jdbc:mysql://localhost:3306/smartspend.
-6. Restart START.cmd. Startup will identify the database as MySQL. Java creates the tables.
-7. Add records and run SELECT * FROM transactions; in Workbench (select the smartspend schema).
-This starts a separate database; existing H2 records will not migrate automatically.
-The MySQL Connector/J library is included; MySQL server installation and credentials are yours.
-H2 mode was tested here; a live MySQL server was not available for testing.
-
-## Edit Java code
-Backend/src/com/smartspend contains six ordinary Java files:
-- Transaction.java and Profile.java — objects/data fields (records).
-- Database.java — JDBC connection and SQL table setup.
-- TransactionRepository.java — SQL INSERT, SELECT, UPDATE, DELETE; PreparedStatement placeholders.
-- FinanceService.java — Java business logic, validation, balances, budget and spending analysis.
-- BudgetServer.java — JDK HttpServer, request routing, JSON, and serving the built frontend.
-
-Edit the Java files then open PowerShell in Backend:
-```powershell
-.\build.cmd
-.\run.cmd
-```
-A JDK (not just JRE) is necessary to rebuild. The compiled jar is already provided.
-Libraries in Backend/lib: H2, MySQL Connector/J, Gson (JSON conversion).
-
-## Edit React code
-Install Node.js (20+ recommended) if you need to change/build the UI.
-Open a second terminal in Frontend (the folder containing package.json):
-```powershell
-npm ci
-npm run dev
-```
-Keep START.cmd running on port 8085. Vite opens http://127.0.0.1:5173/ and proxies
-/api requests to Java. If you change the backend port, update the proxy in vite.config.ts.
-After editing, run `npm run build` to regenerate Frontend/dist. The Java-hosted site
-on port 8085 will use the new build.
-The original mock data is removed; there is no fake financial-data fallback.
+A full-stack personal budget manager using **Core Java 17, OOP, JDBC, MySQL-compatible SQL and React**. No Spring Boot or Maven.
 
 ## Features
-- Add, list, edit, delete, search, filter and sort transactions.
-- Amount, description, type, category, date and pending/completed status.
-- Completed income / expenses / balance / savings rate and charts.
-- Persistent profile and monthly expense limit; alert at 80% usage.
-- CSV export and browser Print / Save as PDF.
-- Rule-based Java spending analysis and question/answer advisor. Historical forecast
-  is the mean monthly spending for recorded prior months containing completed expenses.
-  No external AI model, chatbot API key, or fabricated recommendation is used.
-- Single-user editing mode is local only. No authentication or banking connections.
-  See DEPLOY.md for a separate read-only cloud demo with fictional data.
-  Never expose local personal financial data online.
+- Register, sign in and sign out; accounts have separate financial records.
+- Create, view, update, delete, search and filter income and expense transactions.
+- Dashboard totals, category and monthly charts, monthly limits, budget alerts.
+- Rule-based spending advisor and historical average estimate.
+- CSV export and browser print / Save as PDF.
+- Personal profile and SmartSpend favicon.
+
+## Run locally (Windows)
+1. Extract the whole project and open SmartSpend-AI in VS Code.
+2. Check `java -version` (Java 17 or newer).
+3. Run ` .\START.cmd ` in PowerShell, or double-click START.cmd. Keep it open.
+4. Navigate to http://localhost:8085/. Create an account using a new password of at least 12 characters. Sign in, then add example records.
+5. Stop with Ctrl+C. Registered accounts and records remain in the local database.
+No Node or Maven is needed to run the included compiled site and Java jar.
+
+### Database
+The default local database is persistent H2 at Backend/data/smartspend.mv.db.
+To use MySQL, create the smartspend schema and dedicated database user, and copy
+Backend/database.properties.example to Backend/database.properties. Fill in the
+correct local credentials. Never commit that file. Restart START.cmd.
+
+The account update creates **ss_users, ss_transactions, ss_sessions**. Older
+single-user `transactions` and `profile` tables are not deleted or modified.
+New accounts start empty; older records are not automatically imported into
+an account. Back up the original database before changing database configuration.
+Online and local databases are separate; local accounts do not automatically become cloud accounts.
+
+### Check your database
+After registering and adding a sample record in the local website, execute:
+```sql
+USE smartspend;
+SHOW TABLES;
+SELECT id, name, email, monthly_budget FROM ss_users;
+SELECT id, user_id, type, amount, category FROM ss_transactions;
+```
+Do not publish real records, password hashes, or session data.
+
+## Architecture
+React sends JSON to the JDK HTTP server. AuthService validates passwords using
+PBKDF2-HMAC-SHA256 with random salts and 600,000 iterations. Authenticated sessions
+use random tokens; only their SHA-256 hashes and expirations are stored. The session
+cookie is HttpOnly, SameSite=Lax, and Secure when hosted. Writes require a custom
+same-origin request header; the server does not enable CORS. A per-account/global
+process-local rate limit helps limit login and registration attempts.
+The server gets the account ID from the session, never from a user-supplied ID.
+TransactionRepository applies account ID to every SELECT, UPDATE, DELETE and INSERT.
+FinanceService calculates balances using BigDecimal and transparent Java rules.
+BudgetServer hosts the UI and API on one origin.
+
+## Edit the project
+Backend/src/com/smartspend: Database.java, AuthService.java, TransactionRepository.java,
+BudgetServer.java, FinanceService.java, Profile.java, Transaction.java.
+After editing Java, use a JDK and run Backend/build.cmd and START.cmd.
+Frontend: run `npm ci`, then `npm run dev` (Vite on port 5173 with same-origin API proxy).
+For the Java-hosted UI, `npm run build` recreates Frontend/dist.
+A frontend build and Java jar are included in the downloadable update.
+The Dockerfile builds both from source on Render.
+
+## Deploy online
+See [DEPLOY.md](DEPLOY.md). Cloud mode requires a separately hosted MySQL-compatible
+database over verified TLS; it cannot fall back to local or temporary H2 storage.
+Keep DB_URL, DB_USER and DB_PASSWORD in Render Environment, never in GitHub.
 
 ## API overview
-GET /api/test                      health check
-GET /api/all                       list transactions
-POST /api/add                      add a new transaction
-GET /api/transactions/{id}         read one transaction
-PUT /api/transactions/{id}         edit a transaction (full JSON body)
-DELETE /api/transactions/{id}      delete
-GET /api/balance                   numeric balance
-GET /api/summary                   income, expense, balance, savingsRate
-GET /api/profile                   local profile and budget
-PUT /api/profile                   save profile and budget
-GET /api/insights                  actual data-driven analysis
-POST /api/advisor                  rule-based response to {"question":"How much did I spend this month?"}
+Public: GET /api/test; POST /api/auth/register; POST /api/auth/login.
+POST /api/auth/logout; GET /api/auth/me; GET /api/all; POST /api/add;
+GET/PUT/DELETE /api/transactions/{id}; GET /api/balance; GET /api/summary;
+GET/PUT /api/profile; GET /api/insights; POST /api/advisor.
+Private data endpoints require a valid session cookie. POST, PUT and DELETE require
+X-SmartSpend-Request: 1. JSON bodies use Content-Type: application/json.
+Unauthenticated requests return 401. Other users' record IDs return 404.
 
-Example POST /api/add JSON:
-```json
-{"type":"expense","amount":125.50,"description":"Lunch","category":"Food","date":"2026-12-28","status":"completed"}
-```
-Use Content-Type: application/json for POST/PUT. HTTP 400 = invalid data,
-404 = not found, 405 = wrong method, 500 = database error.
-
-## Interview explanation
-React collects transaction information. It sends JSON to the Java backend's HTTP endpoints.
-Java validates the object, and the repository uses JDBC PreparedStatement and SQL to store/retrieve
-records. The service uses loops and BigDecimal to calculate accurate totals. React displays the
-returned data. CRUD stands for Create, Read, Update and Delete. The advisor uses transparent
-Java rules, so it is not a trained ML or generative AI system. The project name uses the original
-SmartSpend AI branding, but do not claim a machine learning feature or MySQL use unless you actually configure it.
-
-## Troubleshooting
-- ECONNREFUSED: run START.cmd and leave it open; check its output and correct port.
-- 'java' not recognized: install JDK 17+ and open a new terminal.
-- Port occupied: set PORT to 8090 as above.
-- npm ENOENT: open Frontend, where package.json is located (not SmartSpend-AI).
-- MySQL connection failed: check MySQL service, database name, username/password in database.properties.
-- Do not replace Java files with Spring Boot code; neither Maven nor H2 console is needed.
-
-## Public portfolio demonstration
-See [DEPLOY.md](DEPLOY.md) for the Docker-based Render deployment. It uses a separate read-only sample database; the private local MySQL application remains fully editable.
+## Testing and limitations
+Backend/test/account_test.py exercises real HTTP registration, login, logout,
+account isolation, CRUD, rejected cross-site/missing-header requests and SPA routes.
+Use a separate test database, never the real database. Frontend npm test checks
+account gating and profile initials.
+This is a student portfolio app, not a production financial service. Email ownership
+verification, password recovery, multi-factor auth, account deletion, monitoring,
+distributed rate limiting and an independent security audit are not included.
+Use fictional financial records, never bank credentials or confidential financial
+information. The rule-based advisor is not a machine learning or investment model.

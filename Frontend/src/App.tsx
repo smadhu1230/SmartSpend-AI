@@ -9,6 +9,7 @@ import Insights from "./pages/Insights.tsx";
 import Reports from "./pages/Reports.tsx";
 import Profile from "./pages/Profile.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import { AccountGate } from "@/components/AccountGate";
 
 const queryClient = new QueryClient();
 
@@ -18,14 +19,14 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <Routes>
+        <AccountGate><Routes>
           <Route path="/" element={<Index />} />
           <Route path="/transactions" element={<Transactions />} />
           <Route path="/insights" element={<Insights />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/profile" element={<Profile />} />
           <Route path="*" element={<NotFound />} />
-        </Routes>
+        </Routes></AccountGate>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>
